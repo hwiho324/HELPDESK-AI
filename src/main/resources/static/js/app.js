@@ -120,7 +120,8 @@ function handleFrame(frame, assistant) {
   const dataLines = [];
   frame.split("\n").forEach((line) => {
     if (line.startsWith("event:")) eventName = line.slice(6).trim();
-    if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+    // Spring SSE는 토큰 앞 공백도 data 값에 그대로 담으므로 제거하지 않는다.
+    if (line.startsWith("data:")) dataLines.push(line.slice(5));
   });
   if (!dataLines.length) return;
 
@@ -213,4 +214,3 @@ function setStatus(text, className) {
 function scrollToBottom() {
   elements.messages.scrollTop = elements.messages.scrollHeight;
 }
-
