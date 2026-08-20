@@ -21,6 +21,8 @@ export OPENAI_API_KEY=발급받은_API_키
 
 브라우저에서 <http://localhost:8080>을 열어 채팅 화면을 사용합니다.
 
+Docker PostgreSQL은 호스트의 기존 PostgreSQL과 충돌하지 않도록 `15432` 포트를 사용합니다. 컨테이너 내부 포트는 표준 `5432`이며, 애플리케이션 기본 접속 주소는 `jdbc:postgresql://localhost:15432/helpdesk`입니다. 다른 포트가 필요하면 `POSTGRES_PORT`와 `DB_URL`을 함께 지정합니다.
+
 화면은 별도 Node.js 프로젝트 없이 Spring Boot 정적 리소스로 제공됩니다. POST SSE를 사용해 답변 토큰을 표시하고, 마지막 이벤트에서 출처와 Tool 사용 여부를 배지로 보여 줍니다.
 
 실습 계정:

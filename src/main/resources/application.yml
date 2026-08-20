@@ -3,7 +3,7 @@ spring:
     name: helpdesk-ai
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/helpdesk}
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/helpdesk}
     username: ${DB_USERNAME:helpdesk}
     password: ${DB_PASSWORD:helpdesk}
     driver-class-name: org.postgresql.Driver
@@ -75,4 +75,3 @@ logging:
   level:
     com.skala.helpdesk: INFO
     org.springframework.ai: INFO
-
