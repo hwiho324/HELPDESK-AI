@@ -127,8 +127,9 @@ function handleFrame(frame, assistant) {
 
   const data = parseData(dataLines.join("\n"));
   if (eventName === "token") {
+    const shouldStickToBottom = isNearBottom();
     assistant.querySelector(".message-text").textContent += String(data);
-    scrollToBottom();
+    if (shouldStickToBottom) scrollToBottom(true);
   } else if (eventName === "sources") {
     renderEvidence(assistant, data.sources || [], Boolean(data.toolUsed));
   } else if (eventName === "error") {
@@ -173,13 +174,14 @@ async function assertOk(response) {
 }
 
 function appendMessage(role, text, pending = false) {
+  const shouldStickToBottom = isNearBottom();
   const message = elements.template.content.firstElementChild.cloneNode(true);
   message.classList.add(role);
   if (pending) message.classList.add("pending");
   message.querySelector(".avatar").textContent = role === "user" ? "ME" : "AI";
   message.querySelector(".message-text").textContent = text;
   elements.messages.append(message);
-  scrollToBottom();
+  if (shouldStickToBottom) scrollToBottom(true);
   return message;
 }
 
@@ -211,6 +213,15 @@ function setStatus(text, className) {
   elements.status.className = `connection-badge ${className}`.trim();
 }
 
-function scrollToBottom() {
-  elements.messages.scrollTop = elements.messages.scrollHeight;
+function isNearBottom() {
+  const remaining = elements.messages.scrollHeight
+    - elements.messages.scrollTop
+    - elements.messages.clientHeight;
+  return remaining < 80;
+}
+
+function scrollToBottom(force = false) {
+  if (force || isNearBottom()) {
+    elements.messages.scrollTop = elements.messages.scrollHeight;
+  }
 }
