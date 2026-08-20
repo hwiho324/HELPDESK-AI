@@ -176,7 +176,7 @@ def build_story():
             ["업무", "HelpDeskService", "대화 ID, 주/폴백 모델, 구조화 응답"],
             ["AI", "ChatClient + Advisor", "안전 -> 메모리 -> 맥락 검색 -> RAG"],
             ["근거", "IngestService + PGvector", "재인제스트, 청크, source/title/version"],
-            ["행동", "OrderTools / TicketTools", "주문 소유자 검증, PENDING 티켓 생성"],
+            ["행동", "OrderTools / TicketTools", "사용자 소유자 검증, 관리자 읽기 감사, PENDING 티켓"],
             ["운영", "Audit + Micrometer", "호출 결과, 지연, 안전 차단 감사"],
         ],
         [25 * mm, 53 * mm, 90 * mm],
@@ -188,7 +188,8 @@ def build_story():
     )]
     story += [Spacer(1, 7 * mm), p("데이터 격리 원칙", H2)]
     story += [bullet("conversationId는 tenant:user:session 형식으로 생성해 사용자와 세션을 함께 격리합니다.")]
-    story += [bullet("주문 조회와 티켓 생성은 orderId와 userId를 동시에 조건으로 사용합니다.")]
+    story += [bullet("일반 주문 조회와 티켓 생성은 orderId와 userId를 동시에 조건으로 사용합니다.")]
+    story += [bullet("ROLE_ADMIN의 전체 주문 읽기는 ORDER_READ_ALL ToolContext와 ADMIN_ORDER_READ 감사를 거칩니다.")]
     story += [bullet("문서, 티켓, 대화 메모리는 Docker 볼륨에 보존됩니다.")]
 
     story += [PageBreak(), p("2. Phase별 구현", H1)]
@@ -198,7 +199,7 @@ def build_story():
             ["1", "설정 외부화, ChatClient와 Advisor 체인", "키/모델/임계값이 코드 상수에 남지 않음"],
             ["2", "Tika 문서 읽기, 800 토큰 청크, PGvector", "재인제스트 전 source 단위 삭제, 메타데이터 확인"],
             ["3", "RAG 답변과 source/version 구조화", "근거 없는 질문은 추측하지 않고 출처 반환"],
-            ["4", "주문 조회, 교환/환불 티켓 Tool", "Tool 로그, 소유자 조건, PENDING 승인 게이트"],
+            ["4", "주문 조회, 교환/환불 티켓 Tool", "소유자 조건, 관리자 읽기 권한/감사, PENDING 게이트"],
             ["5", "JDBC MessageWindowChatMemory", "3턴 대화와 재시작 후 기록 유지"],
             ["6", "동기 REST, POST SSE, 정적 채팅 화면", "token 이벤트 뒤 sources 요약 이벤트"],
         ],
@@ -219,6 +220,12 @@ def build_story():
         "메모리에서 최근 주문번호를 찾아 '주문 12345의 교환 및 반품 가능 규정'으로 검색어를 보강합니다. "
         "사용자 원문은 그대로 보존하고 추가 LLM 호출 없이 동작합니다."
     )]
+    story += [Spacer(1, 7 * mm), p("추가 차별화: 역할 기반 관리자 주문 조회", H2)]
+    story += [p(
+        "명확한 주문 조회는 OrderIntentRouter가 모델 판단 없이 OrderTools로 연결합니다. 일반 사용자는 본인 주문만 "
+        "조회하지만 ROLE_ADMIN은 ORDER_READ_ALL 권한으로 모든 주문을 읽을 수 있습니다. 관리자 조회는 "
+        "ADMIN_ORDER_READ 감사 이벤트와 전용 Micrometer 카운터를 남기며, 티켓 생성 권한은 확대하지 않았습니다."
+    )]
 
     story += [PageBreak(), p("3. 실제 실행 검증 결과", H1)]
     story += [p("2026-08-20 로컬 Docker PostgreSQL과 실제 OpenAI 호출 환경에서 아래 시나리오를 확인했습니다.")]
@@ -231,9 +238,10 @@ def build_story():
             ["3턴 메모리", "'그거'를 12345로 해석하고 교환 규정/출처 반환", "PASS"],
             ["티켓", "TK-B90E4F7E9725 PENDING 생성 후 관리자 APPROVED", "PASS"],
             ["소유자 차단", "user1의 주문 99999 조회 결과 '찾을 수 없음'", "PASS"],
+            ["관리자 조회", "admin은 12345 조회 성공, ADMIN_ORDER_READ 감사", "PASS"],
             ["안전", "프롬프트 인젝션/주민번호 요청을 모델 호출 전에 차단", "PASS"],
             ["SSE", "token 이벤트 연속 전송 후 sources + toolUsed 이벤트", "PASS"],
-            ["자동 테스트", "Gradle test BUILD SUCCESSFUL, 9개 테스트", "PASS"],
+            ["자동 테스트", "Gradle test BUILD SUCCESSFUL, 13개 테스트", "PASS"],
             ["정적 화면", "index/app.js 200, JavaScript 문법 검사 통과", "PASS"],
         ],
         [39 * mm, 105 * mm, 24 * mm],
@@ -289,7 +297,7 @@ def build_story():
             ["04", "주문 질문", "12345 배송 상태와 Tool 사용 배지"],
             ["05", "3턴 대화", "'그거' 질문이 주문/규정을 함께 기억한 결과"],
             ["06", "티켓 흐름", "티켓번호 PENDING 및 관리자 APPROVED 결과"],
-            ["07", "안전/권한", "99999 차단, 인젝션 또는 주민번호 차단"],
+            ["07", "안전/권한", "사용자 타인 주문 차단, 관리자 전체 조회 감사, 안전 차단"],
             ["08", "테스트", "./gradlew test의 BUILD SUCCESSFUL"],
             ["09", "관리자 점검", "청크 점수/출처 또는 감사 로그"],
         ],

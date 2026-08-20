@@ -1,6 +1,5 @@
 package com.skala.helpdesk.web;
 
-import java.security.Principal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +10,7 @@ import reactor.core.publisher.Flux;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,14 +38,16 @@ public class ChatController {
     }
 
     @PostMapping
-    public AnswerDto ask(@Valid @RequestBody AskRequest request, Principal user) {
-        return service.ask(request.question(), user.getName(), request.sessionId());
+    public AnswerDto ask(@Valid @RequestBody AskRequest request, Authentication user) {
+        return service.ask(request.question(), user.getName(), request.sessionId(),
+                canReadAllOrders(user));
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<Object>> stream(
-            @Valid @RequestBody AskRequest request, Principal user) {
-        return service.stream(request.question(), user.getName(), request.sessionId())
+            @Valid @RequestBody AskRequest request, Authentication user) {
+        return service.stream(request.question(), user.getName(), request.sessionId(),
+                        canReadAllOrders(user))
                 .map(event -> ServerSentEvent.builder(event.data())
                         .event(event.name())
                         .build())
@@ -60,8 +62,13 @@ public class ChatController {
     public List<HistoryMessage> history(
             @RequestParam
             @Pattern(regexp = "[A-Za-z0-9._-]{1,64}") String sessionId,
-            Principal user) {
+            Authentication user) {
         return service.history(user.getName(), sessionId);
+    }
+
+    private boolean canReadAllOrders(Authentication user) {
+        return user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
     }
 
     private String safeMessage(Throwable error) {
@@ -71,4 +78,3 @@ public class ChatController {
         return "응답을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.";
     }
 }
-

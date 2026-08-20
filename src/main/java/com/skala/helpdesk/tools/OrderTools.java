@@ -33,6 +33,7 @@ public class OrderTools {
     @Tool(description = """
             주문번호로 로그인 사용자의 배송 상태와 예상 도착일을 조회한다.
             사용자가 특정 주문의 상태, 위치, 도착일을 물을 때만 사용한다.
+            일반 사용자는 본인 주문만, ORDER_READ_ALL 권한이 있는 관리자는 모든 주문을 조회한다.
             주문번호가 없으면 호출하지 말고 주문번호를 물어본다.
             한 번에 주문 한 건만 조회한다.
             """)
@@ -44,8 +45,17 @@ public class OrderTools {
         long started = System.nanoTime();
         tracker.mark(traceId, "orderStatus");
         try {
-            Order order = orders.findOwned(orderId, userId)
+            boolean readAll = Boolean.TRUE.equals(
+                    context.getContext().get(ChatContext.ORDER_READ_ALL));
+            Order order = (readAll
+                    ? orders.findById(orderId)
+                    : orders.findOwned(orderId, userId))
                     .orElseThrow(() -> new IllegalArgumentException("해당 주문을 찾을 수 없습니다."));
+            if (readAll) {
+                registry.counter("ai.admin.order.reads", "result", "ok").increment();
+                audit.record(traceId, "ADMIN_ORDER_READ", "orderStatus", userId,
+                        "orderId=" + orderId, "ok");
+            }
             String result = "주문 %s의 상품은 %s이며, 현재 상태는 %s, 예상 도착일은 %s입니다."
                     .formatted(order.id(), order.item(), statusLabel(order.status()), order.eta());
             success(traceId, userId, "orderStatus", "orderId=" + orderId);

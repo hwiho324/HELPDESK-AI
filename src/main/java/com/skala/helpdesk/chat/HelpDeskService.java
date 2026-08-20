@@ -59,10 +59,12 @@ public class HelpDeskService {
         this.orderTools = orderTools;
     }
 
-    public AnswerDto ask(String question, String userId, String sessionId) {
+    public AnswerDto ask(
+            String question, String userId, String sessionId, boolean orderReadAll) {
         String conversationId = conversationId(userId, sessionId);
         String traceId = newTraceId();
-        Map<String, Object> context = context(conversationId, userId, traceId);
+        Map<String, Object> context = context(
+                conversationId, userId, traceId, orderReadAll);
         toolTracker.clear(traceId);
 
         MDC.put("traceId", traceId);
@@ -71,7 +73,8 @@ public class HelpDeskService {
             var routedOrderId = orderIntentRouter.orderIdForLookup(question);
             if (routedOrderId.isPresent()) {
                 return directOrderAnswer(
-                        question, conversationId, userId, traceId, routedOrderId.get());
+                        question, conversationId, userId, traceId,
+                        routedOrderId.get(), orderReadAll);
             }
 
             ChatClientResponse response;
@@ -102,18 +105,21 @@ public class HelpDeskService {
         }
     }
 
-    public Flux<ChatStreamEvent> stream(String question, String userId, String sessionId) {
+    public Flux<ChatStreamEvent> stream(
+            String question, String userId, String sessionId, boolean orderReadAll) {
         return Flux.defer(() -> {
             String conversationId = conversationId(userId, sessionId);
             String traceId = newTraceId();
-            Map<String, Object> context = context(conversationId, userId, traceId);
+            Map<String, Object> context = context(
+                    conversationId, userId, traceId, orderReadAll);
             AtomicReference<List<Source>> sources = new AtomicReference<>(List.of());
             toolTracker.clear(traceId);
 
             var routedOrderId = orderIntentRouter.orderIdForLookup(question);
             if (routedOrderId.isPresent()) {
                 AnswerDto answer = directOrderAnswer(
-                        question, conversationId, userId, traceId, routedOrderId.get());
+                        question, conversationId, userId, traceId,
+                        routedOrderId.get(), orderReadAll);
                 return Flux.just(
                                 new ChatStreamEvent("token", answer.answer()),
                                 new ChatStreamEvent("sources",
@@ -160,7 +166,7 @@ public class HelpDeskService {
 
     private AnswerDto directOrderAnswer(
             String question, String conversationId, String userId,
-            String traceId, String orderId) {
+            String traceId, String orderId, boolean orderReadAll) {
         audit.record(traceId, "CHAT_STARTED", null, userId,
                 "messageLength=" + question.length(), "started");
         try {
@@ -169,7 +175,8 @@ public class HelpDeskService {
             try {
                 text = orderTools.orderStatus(orderId, new ToolContext(Map.of(
                         ChatContext.USER_ID, userId,
-                        ChatContext.TRACE_ID, traceId)));
+                        ChatContext.TRACE_ID, traceId,
+                        ChatContext.ORDER_READ_ALL, orderReadAll)));
             }
             catch (IllegalArgumentException notFound) {
                 text = "해당 주문을 찾을 수 없습니다. 로그인 계정이 주문 소유자인지 확인해 주세요.";
@@ -204,15 +211,19 @@ public class HelpDeskService {
                 .advisors(spec -> spec.params(context))
                 .toolContext(Map.of(
                         ChatContext.USER_ID, context.get(ChatContext.USER_ID),
-                        ChatContext.TRACE_ID, context.get(ChatContext.TRACE_ID)));
+                        ChatContext.TRACE_ID, context.get(ChatContext.TRACE_ID),
+                        ChatContext.ORDER_READ_ALL,
+                        context.get(ChatContext.ORDER_READ_ALL)));
     }
 
     private Map<String, Object> context(
-            String conversationId, String userId, String traceId) {
+            String conversationId, String userId, String traceId,
+            boolean orderReadAll) {
         return Map.of(
                 ChatMemory.CONVERSATION_ID, conversationId,
                 ChatContext.USER_ID, userId,
-                ChatContext.TRACE_ID, traceId);
+                ChatContext.TRACE_ID, traceId,
+                ChatContext.ORDER_READ_ALL, orderReadAll);
     }
 
     private String conversationId(String userId, String sessionId) {

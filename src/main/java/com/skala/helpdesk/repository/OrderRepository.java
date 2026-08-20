@@ -31,5 +31,20 @@ public class OrderRepository {
                         rs.getObject("eta", java.time.LocalDate.class)),
                 orderId, ownerId).stream().findFirst();
     }
-}
 
+    /** 전체 주문 읽기 권한을 ToolContext에서 확인한 관리자 경로에서만 사용한다. */
+    public Optional<Order> findById(String orderId) {
+        return jdbc.query("""
+                        SELECT id, owner_id, item, status, eta
+                        FROM orders
+                        WHERE id = ?
+                        """,
+                (rs, rowNum) -> new Order(
+                        rs.getString("id"),
+                        rs.getString("owner_id"),
+                        rs.getString("item"),
+                        rs.getString("status"),
+                        rs.getObject("eta", java.time.LocalDate.class)),
+                orderId).stream().findFirst();
+    }
+}

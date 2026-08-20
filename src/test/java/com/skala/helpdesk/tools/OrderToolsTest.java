@@ -43,5 +43,30 @@ class OrderToolsTest {
         verify(audit).record("trace-1", "TOOL_CALLED", "orderStatus",
                 "user1", "orderId=12345", "ok");
     }
-}
 
+    @Test
+    void 관리자_전체조회_권한은_소유자와_무관하게_조회하고_감사한다() {
+        OrderRepository orders = mock(OrderRepository.class);
+        AuditTrail audit = mock(AuditTrail.class);
+        ToolExecutionTracker tracker = new ToolExecutionTracker();
+        when(orders.findById("12345")).thenReturn(Optional.of(
+                new Order("12345", "user1", "무선 이어폰", "SHIPPING",
+                        LocalDate.of(2026, 8, 22))));
+
+        OrderTools tools = new OrderTools(
+                orders, audit, new SimpleMeterRegistry(), tracker);
+        ToolContext context = new ToolContext(Map.of(
+                ChatContext.USER_ID, "admin",
+                ChatContext.TRACE_ID, "trace-admin",
+                ChatContext.ORDER_READ_ALL, true));
+
+        String result = tools.orderStatus("12345", context);
+
+        assertThat(result).contains("12345", "배송 중", "2026-08-22");
+        verify(orders).findById("12345");
+        verify(audit).record("trace-admin", "ADMIN_ORDER_READ", "orderStatus",
+                "admin", "orderId=12345", "ok");
+        verify(audit).record("trace-admin", "TOOL_CALLED", "orderStatus",
+                "admin", "orderId=12345", "ok");
+    }
+}
