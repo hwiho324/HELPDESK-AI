@@ -72,7 +72,7 @@ docker compose down -v    # 데이터까지 초기화
 ./gradlew test
 ```
 
-현재 단위 테스트는 대화 ID 격리, 민감정보·프롬프트 인젝션 차단, 주문 소유자 조건, PENDING 티켓 접수를 검증합니다.
+현재 9개 단위 테스트는 대화 ID 격리, 민감정보·프롬프트 인젝션 차단, 주문 소유자 조건, PENDING 티켓 접수, 대명사 맥락 검색어 보강을 검증합니다.
 
 ## 다섯 흐름 검증
 
@@ -92,4 +92,28 @@ RAG 유사도 임계값은 `0.35`입니다. 초기 예시값 `0.62`에서는 실
 
 ## 제출 자료 체크리스트
 
-최종 구현 후 이 절에 실행 명령, 테스트 결과, 캡처 순서, ZIP 포함·제외 목록을 완성합니다.
+제출용 설명서는 [output/pdf/SpringAI_Final_설명서.pdf](output/pdf/SpringAI_Final_설명서.pdf)입니다. 소스는 `scripts/generate_submission_pdf.py`이며 macOS 한글 글꼴을 자동으로 선택합니다.
+
+권장 캡처 순서:
+
+1. `docker compose up -d`와 애플리케이션 기동 로그
+2. 채팅 화면 전체
+3. 규정 답변과 `return-policy.md` 출처 배지
+4. 주문 `12345` 답변과 Tool 배지
+5. `그럼 그거 교환돼요?`까지 이어진 3턴 대화
+6. PENDING 티켓 생성 및 관리자 APPROVED 결과
+7. 주문 소유자·프롬프트 인젝션·민감정보 차단 결과
+8. `./gradlew test`의 `BUILD SUCCESSFUL`
+9. 관리자 청크 점검 또는 감사 로그
+
+ZIP 포함 항목:
+
+- 소스 코드, Gradle Wrapper, `compose.yaml`, `README.md`, `http/helpdesk.http`
+- 설명 PDF와 실제 실행·테스트 화면 캡처
+
+ZIP 제외 항목:
+
+- `.git`, `build`, `.gradle-user-home`, IDE 캐시, `.env`, 실제 API 키
+- Docker 볼륨 데이터
+
+파일명은 `SpringAI_Final_고유번호1.zip` 또는 팀원의 고유번호를 모두 이어 붙인 형식을 사용합니다. 조별 1인이 제출하며, 압축 전에 실제 고유번호와 캡처 파일을 확인합니다.
