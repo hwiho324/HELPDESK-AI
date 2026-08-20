@@ -36,6 +36,7 @@ dependencies {
 
     implementation 'org.springframework.ai:spring-ai-starter-model-openai'
     implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
+    implementation 'org.springframework.ai:spring-ai-advisors-vector-store'
     implementation 'org.springframework.ai:spring-ai-starter-model-chat-memory-repository-jdbc'
     implementation 'org.springframework.ai:spring-ai-tika-document-reader'
 
@@ -51,4 +52,3 @@ dependencyManagement {
 }
 
 springBoot { mainClass = 'com.skala.helpdesk.HelpDeskApplication' }
-

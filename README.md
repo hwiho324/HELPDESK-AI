@@ -41,14 +41,34 @@ docker compose down -v    # 데이터까지 초기화
 ## 구현 단계
 
 - [x] 프로젝트·PostgreSQL·PGvector·인증 기반
-- [ ] 문서 인제스트와 검색 점검 API
-- [ ] RAG 답변과 출처
-- [ ] 주문·티켓 Tool과 승인 게이트
-- [ ] JDBC 대화 메모리와 안전·감사 Advisor
-- [ ] 구조화 REST 응답과 SSE
+- [x] 문서 인제스트와 검색 점검 API
+- [x] RAG 답변과 출처
+- [x] 주문·티켓 Tool과 승인 게이트
+- [x] JDBC 대화 메모리와 안전·감사 Advisor
+- [x] 구조화 REST 응답과 SSE
 - [ ] 채팅 화면과 검증 시나리오
+
+## 주요 API
+
+| 메서드 | 경로 | 역할 |
+|---|---|---|
+| `POST` | `/api/chat` | 답변·출처·Tool 사용 여부 구조화 응답 |
+| `POST` | `/api/chat/stream` | `token`과 마지막 `sources` SSE 이벤트 |
+| `GET` | `/api/chat/history?sessionId=...` | 로그인 사용자·세션별 대화 기록 |
+| `POST` | `/api/admin/documents` | 문서 재인제스트 |
+| `GET` | `/api/admin/chunks?q=...` | 검색 청크·점수·메타데이터 점검 |
+| `GET` | `/api/admin/tickets/pending` | 승인 대기 티켓 목록 |
+| `POST` | `/api/admin/tickets/{ticketNo}/approve` | 관리자 승인 |
+| `GET` | `/api/admin/audit` | 감사 이벤트 조회 |
+
+## 자동 테스트
+
+```bash
+./gradlew test
+```
+
+현재 단위 테스트는 대화 ID 격리, 민감정보·프롬프트 인젝션 차단, 주문 소유자 조건, PENDING 티켓 접수를 검증합니다.
 
 ## 제출 자료 체크리스트
 
 최종 구현 후 이 절에 실행 명령, 테스트 결과, 캡처 순서, ZIP 포함·제외 목록을 완성합니다.
-

@@ -1,0 +1,206 @@
+package com.skala.helpdesk.chat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import reactor.core.publisher.Flux;
+
+import org.slf4j.MDC;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ChatClientResponse;
+import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+
+import com.skala.helpdesk.advisor.AuditTrail;
+import com.skala.helpdesk.advisor.SafetyViolationException;
+import com.skala.helpdesk.config.HelpDeskProperties;
+import com.skala.helpdesk.tools.ToolExecutionTracker;
+
+@Service
+public class HelpDeskService {
+
+    private final ChatClient chat;
+    private final ChatMemory memory;
+    private final HelpDeskProperties properties;
+    private final ToolExecutionTracker toolTracker;
+    private final AuditTrail audit;
+
+    public HelpDeskService(
+            @Qualifier("helpDeskClient") ChatClient chat,
+            ChatMemory memory,
+            HelpDeskProperties properties,
+            ToolExecutionTracker toolTracker,
+            AuditTrail audit) {
+        this.chat = chat;
+        this.memory = memory;
+        this.properties = properties;
+        this.toolTracker = toolTracker;
+        this.audit = audit;
+    }
+
+    public AnswerDto ask(String question, String userId, String sessionId) {
+        String conversationId = conversationId(userId, sessionId);
+        String traceId = newTraceId();
+        Map<String, Object> context = context(conversationId, userId, traceId);
+        toolTracker.clear(traceId);
+
+        MDC.put("traceId", traceId);
+        MDC.put("userId", userId);
+        try {
+            ChatClientResponse response;
+            try {
+                response = call(question, context, properties.model().primary());
+            }
+            catch (RuntimeException primaryFailure) {
+                if (!canFallback(primaryFailure)) {
+                    throw primaryFailure;
+                }
+                audit.record(traceId, "MODEL_FALLBACK", null, userId,
+                        "from=" + properties.model().primary(),
+                        "to=" + properties.model().fallback());
+                response = call(question, context, properties.model().fallback());
+            }
+
+            if (response == null || response.chatResponse() == null
+                    || response.chatResponse().getResult() == null) {
+                throw new IllegalStateException("모델 응답이 비어 있습니다.");
+            }
+            String text = response.chatResponse().getResult().getOutput().getText();
+            return new AnswerDto(text, sources(response), toolTracker.used(traceId));
+        }
+        finally {
+            toolTracker.clear(traceId);
+            MDC.remove("traceId");
+            MDC.remove("userId");
+        }
+    }
+
+    public Flux<ChatStreamEvent> stream(String question, String userId, String sessionId) {
+        return Flux.defer(() -> {
+            String conversationId = conversationId(userId, sessionId);
+            String traceId = newTraceId();
+            Map<String, Object> context = context(conversationId, userId, traceId);
+            AtomicReference<List<Source>> sources = new AtomicReference<>(List.of());
+            toolTracker.clear(traceId);
+
+            Flux<ChatClientResponse> responses = stream(question, context, properties.model().primary())
+                    .onErrorResume(this::canFallback, error -> {
+                        audit.record(traceId, "MODEL_FALLBACK", null, userId,
+                                "from=" + properties.model().primary(),
+                                "to=" + properties.model().fallback());
+                        return stream(question, context, properties.model().fallback());
+                    });
+
+            Flux<ChatStreamEvent> tokens = responses.handle((response, sink) -> {
+                List<Source> currentSources = sources(response);
+                if (!currentSources.isEmpty()) {
+                    sources.set(currentSources);
+                }
+                String text = responseText(response);
+                if (text != null && !text.isEmpty()) {
+                    sink.next(new ChatStreamEvent("token", text));
+                }
+            });
+
+            return tokens.concatWith(Flux.defer(() -> Flux.just(
+                            new ChatStreamEvent("sources",
+                                    new StreamSummary(sources.get(), toolTracker.used(traceId))))))
+                    .doFinally(signal -> toolTracker.clear(traceId));
+        });
+    }
+
+    public List<HistoryMessage> history(String userId, String sessionId) {
+        return memory.get(conversationId(userId, sessionId)).stream()
+                .map(message -> new HistoryMessage(
+                        message.getMessageType().getValue(), message.getText()))
+                .toList();
+    }
+
+    private ChatClientResponse call(String question, Map<String, Object> context, String model) {
+        return request(question, context, model).call().chatClientResponse();
+    }
+
+    private Flux<ChatClientResponse> stream(
+            String question, Map<String, Object> context, String model) {
+        return request(question, context, model).stream().chatClientResponse();
+    }
+
+    private ChatClient.ChatClientRequestSpec request(
+            String question, Map<String, Object> context, String model) {
+        return chat.prompt()
+                .user(question)
+                .options(OpenAiChatOptions.builder()
+                        .model(model)
+                        .temperature(0.2)
+                        .maxTokens(800)
+                        .build())
+                .advisors(spec -> spec.params(context))
+                .toolContext(Map.of(
+                        ChatContext.USER_ID, context.get(ChatContext.USER_ID),
+                        ChatContext.TRACE_ID, context.get(ChatContext.TRACE_ID)));
+    }
+
+    private Map<String, Object> context(
+            String conversationId, String userId, String traceId) {
+        return Map.of(
+                ChatMemory.CONVERSATION_ID, conversationId,
+                ChatContext.USER_ID, userId,
+                ChatContext.TRACE_ID, traceId);
+    }
+
+    private String conversationId(String userId, String sessionId) {
+        return ConversationIds.of(properties.tenantId(), userId, sessionId);
+    }
+
+    private List<Source> sources(ChatClientResponse response) {
+        if (response == null || response.chatResponse() == null) {
+            return List.of();
+        }
+        Object value = response.chatResponse().getMetadata()
+                .get(QuestionAnswerAdvisor.RETRIEVED_DOCUMENTS);
+        if (!(value instanceof List<?> documents)) {
+            return List.of();
+        }
+        return documents.stream()
+                .filter(Document.class::isInstance)
+                .map(Document.class::cast)
+                .map(this::source)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private Source source(Document document) {
+        Object source = document.getMetadata().get("source");
+        Object version = document.getMetadata().get("version");
+        if (source == null) {
+            return null;
+        }
+        return new Source(source.toString(), version == null ? "unknown" : version.toString());
+    }
+
+    private String responseText(ChatClientResponse response) {
+        if (response == null || response.chatResponse() == null
+                || response.chatResponse().getResult() == null) {
+            return null;
+        }
+        return response.chatResponse().getResult().getOutput().getText();
+    }
+
+    private boolean canFallback(Throwable error) {
+        return !(error instanceof SafetyViolationException)
+                && !(error instanceof IllegalArgumentException);
+    }
+
+    private String newTraceId() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+}
+
