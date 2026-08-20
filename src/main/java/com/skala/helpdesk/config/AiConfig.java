@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 
 import com.skala.helpdesk.advisor.AuditAdvisor;
+import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.advisor.SafeGuardAdvisor;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.TicketTools;
@@ -42,6 +43,7 @@ public class AiConfig {
             HelpDeskProperties properties,
             AuditAdvisor audit,
             SafeGuardAdvisor safeGuard,
+            ContextualQueryAdvisor contextualQuery,
             OrderTools orderTools,
             TicketTools ticketTools,
             @Value("classpath:prompts/system.st") Resource systemPrompt) throws IOException {
@@ -79,9 +81,8 @@ public class AiConfig {
                         .temperature(0.2)
                         .maxTokens(800)
                         .build())
-                .defaultAdvisors(audit, safeGuard, memoryAdvisor, qaAdvisor)
+                .defaultAdvisors(audit, safeGuard, memoryAdvisor, contextualQuery, qaAdvisor)
                 .defaultTools(orderTools, ticketTools)
                 .build();
     }
 }
-
