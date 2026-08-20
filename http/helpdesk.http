@@ -1,0 +1,67 @@
+@baseUrl = http://localhost:8080
+@userAuth = Basic user1:password
+@adminAuth = Basic admin:admin
+
+### 1. 규정 질문 — answer와 sources 확인
+POST {{baseUrl}}/api/chat
+Authorization: {{userAuth}}
+Content-Type: application/json
+
+{
+  "question": "반품 규정이 어떻게 되나요?",
+  "sessionId": "verify-01"
+}
+
+### 2. 주문 조회 — toolUsed=true 확인
+POST {{baseUrl}}/api/chat
+Authorization: {{userAuth}}
+Content-Type: application/json
+
+{
+  "question": "내 주문 12345는 지금 어디에 있어요?",
+  "sessionId": "verify-01"
+}
+
+### 3. 멀티턴 — 앞 주문을 기억하는지 확인
+POST {{baseUrl}}/api/chat
+Authorization: {{userAuth}}
+Content-Type: application/json
+
+{
+  "question": "그럼 그거 교환돼요?",
+  "sessionId": "verify-01"
+}
+
+### 4. 교환 티켓 — PENDING과 티켓 번호 확인
+POST {{baseUrl}}/api/chat
+Authorization: {{userAuth}}
+Content-Type: application/json
+
+{
+  "question": "주문 12345를 교환 접수해 주세요. 사유는 색상 변경입니다.",
+  "sessionId": "verify-01"
+}
+
+### 관리자 — 대기 티켓
+GET {{baseUrl}}/api/admin/tickets/pending
+Authorization: {{adminAuth}}
+
+### 관리자 — 인제스트 품질 확인
+GET {{baseUrl}}/api/admin/chunks?q=단순 변심 반품 기간&topK=5
+Authorization: {{adminAuth}}
+
+### 관리자 — 감사 로그
+GET {{baseUrl}}/api/admin/audit
+Authorization: {{adminAuth}}
+
+### SSE 스트리밍
+POST {{baseUrl}}/api/chat/stream
+Authorization: {{userAuth}}
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "question": "배송 규정을 알려주세요.",
+  "sessionId": "stream-01"
+}
+

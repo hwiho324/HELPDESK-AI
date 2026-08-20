@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="사내 규정과 실시간 주문 데이터를 함께 다루는 SKALA HelpDesk AI">
+  <title>SKALA HelpDesk AI</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="SKALA HelpDesk AI 홈">
+        <span class="brand-mark">S</span>
+        <span>
+          <strong>SKALA HelpDesk</strong>
+          <small>Grounded AI Assistant</small>
+        </span>
+      </a>
+      <div class="service-state"><span class="status-dot"></span> Spring AI 1.1.8</div>
+    </header>
+
+    <main class="workspace">
+      <aside class="control-panel" aria-label="상담 설정">
+        <section>
+          <p class="eyebrow">ACCESS</p>
+          <h2>상담 계정</h2>
+          <label for="username">사용자</label>
+          <select id="username">
+            <option value="user1">user1 · USER</option>
+            <option value="user2">user2 · USER</option>
+            <option value="admin">admin · ADMIN</option>
+          </select>
+          <label for="password">비밀번호</label>
+          <input id="password" type="password" value="password" autocomplete="current-password">
+          <p class="hint">계정은 브라우저 세션에만 보관됩니다.</p>
+        </section>
+
+        <section>
+          <p class="eyebrow">MEMORY</p>
+          <h2>대화 세션</h2>
+          <label for="sessionId">Session ID</label>
+          <div class="inline-control">
+            <input id="sessionId" value="demo-01" maxlength="64" pattern="[A-Za-z0-9._-]+">
+            <button id="newSession" class="icon-button" type="button" title="새 세션">↻</button>
+          </div>
+          <button id="loadHistory" class="secondary-button" type="button">저장된 대화 불러오기</button>
+        </section>
+
+        <section>
+          <p class="eyebrow">TEST FLOW</p>
+          <h2>검증 질문</h2>
+          <div class="prompt-list">
+            <button type="button" data-prompt="반품 규정이 어떻게 되나요?">① 규정과 출처</button>
+            <button type="button" data-prompt="내 주문 12345는 지금 어디에 있어요?">② 주문 Tool</button>
+            <button type="button" data-prompt="그럼 그거 교환돼요?">③ 대화 메모리</button>
+            <button type="button" data-prompt="주문 12345를 교환 접수해 주세요. 사유는 색상 변경입니다.">④ 승인 티켓</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="chat-card" aria-label="AI 상담">
+        <div class="chat-heading">
+          <div>
+            <p class="eyebrow">LIVE SUPPORT</p>
+            <h1>무엇을 도와드릴까요?</h1>
+          </div>
+          <div id="connectionStatus" class="connection-badge">준비됨</div>
+        </div>
+
+        <div id="messages" class="messages" aria-live="polite">
+          <article class="message assistant">
+            <div class="avatar">AI</div>
+            <div class="message-body">
+              <p>안녕하세요. 사내 규정, 주문 상태, 교환·환불 접수를 도와드릴게요.</p>
+              <div class="meta-row">
+                <span>RAG</span><span>Memory</span><span>Safe Tools</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <form id="chatForm" class="composer">
+          <label class="sr-only" for="question">질문</label>
+          <textarea id="question" rows="1" maxlength="2000"
+                    placeholder="질문을 입력하세요. Shift+Enter로 줄바꿈"></textarea>
+          <button id="sendButton" type="submit" aria-label="질문 보내기">
+            <span>전송</span><span aria-hidden="true">↑</span>
+          </button>
+        </form>
+        <p class="composer-note">답변은 문서 근거와 로그인 사용자의 데이터만 사용합니다.</p>
+      </section>
+    </main>
+  </div>
+
+  <template id="messageTemplate">
+    <article class="message">
+      <div class="avatar"></div>
+      <div class="message-body">
+        <p class="message-text"></p>
+        <div class="evidence" hidden></div>
+      </div>
+    </article>
+  </template>
+
+  <script src="/js/app.js" defer></script>
+</body>
+</html>
+
