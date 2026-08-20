@@ -21,7 +21,7 @@ class SafeGuardAdvisorTest {
         HelpDeskProperties properties = new HelpDeskProperties(
                 "skala",
                 new HelpDeskProperties.Model("gpt-4o-mini", "gpt-4o-mini-2024-07-18"),
-                new HelpDeskProperties.Rag(5, 0.62),
+                new HelpDeskProperties.Rag(5, 0.35),
                 new HelpDeskProperties.Memory(20),
                 new HelpDeskProperties.Safety(2000),
                 new HelpDeskProperties.Ingest(false, "1.0"));
@@ -49,4 +49,3 @@ class SafeGuardAdvisorTest {
                 .isInstanceOf(SafetyViolationException.class);
     }
 }
-

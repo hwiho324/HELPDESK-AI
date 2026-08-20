@@ -53,7 +53,7 @@ helpdesk:
     fallback: ${OPENAI_FALLBACK_MODEL:gpt-4o-mini-2024-07-18}
   rag:
     top-k: 5
-    threshold: 0.62
+    threshold: 0.35
   memory:
     max-messages: 20
   safety:
