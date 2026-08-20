@@ -46,31 +46,35 @@ public class SafeGuardAdvisor implements CallAdvisor, StreamAdvisor {
 
     @Override
     public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
-        validate(request.prompt().getUserMessage().getText(), request);
+        validate(request.prompt().getUserMessage().getText(), traceId(request), userId(request));
         return chain.nextCall(request);
     }
 
     @Override
     public Flux<ChatClientResponse> adviseStream(ChatClientRequest request, StreamAdvisorChain chain) {
-        validate(request.prompt().getUserMessage().getText(), request);
+        validate(request.prompt().getUserMessage().getText(), traceId(request), userId(request));
         return chain.nextStream(request);
     }
 
     public void validate(String input) {
-        validate(input, null);
+        validate(input, "test", "test");
     }
 
-    private void validate(String input, ChatClientRequest request) {
+    public void validate(String input, String traceId, String userId) {
         String reason = violation(input);
         if (reason == null) {
             return;
         }
-        String traceId = request == null ? "test"
-                : String.valueOf(request.context().getOrDefault(ChatContext.TRACE_ID, "-"));
-        String userId = request == null ? "test"
-                : String.valueOf(request.context().getOrDefault(ChatContext.USER_ID, "-"));
         audit.record(traceId, "SAFETY_BLOCKED", null, userId, reason, "blocked");
         throw new SafetyViolationException(message(reason), traceId);
+    }
+
+    private String traceId(ChatClientRequest request) {
+        return String.valueOf(request.context().getOrDefault(ChatContext.TRACE_ID, "-"));
+    }
+
+    private String userId(ChatClientRequest request) {
+        return String.valueOf(request.context().getOrDefault(ChatContext.USER_ID, "-"));
     }
 
     private String violation(String input) {
@@ -114,4 +118,3 @@ public class SafeGuardAdvisor implements CallAdvisor, StreamAdvisor {
         return "SafeGuardAdvisor";
     }
 }
-

@@ -46,8 +46,8 @@ public class OrderTools {
         try {
             Order order = orders.findOwned(orderId, userId)
                     .orElseThrow(() -> new IllegalArgumentException("해당 주문을 찾을 수 없습니다."));
-            String result = "주문 %s · 상품 %s · 상태 %s · 예상도착 %s".formatted(
-                    order.id(), order.item(), order.status(), order.eta());
+            String result = "주문 %s의 상품은 %s이며, 현재 상태는 %s, 예상 도착일은 %s입니다."
+                    .formatted(order.id(), order.item(), statusLabel(order.status()), order.eta());
             success(traceId, userId, "orderStatus", "orderId=" + orderId);
             return result;
         }
@@ -59,6 +59,16 @@ public class OrderTools {
             registry.timer("ai.tool.latency", "tool", "orderStatus")
                     .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
         }
+    }
+
+    private String statusLabel(String status) {
+        return switch (status) {
+            case "PAYMENT_COMPLETED" -> "결제 완료(PAYMENT_COMPLETED)";
+            case "PREPARING" -> "상품 준비 중(PREPARING)";
+            case "SHIPPING" -> "배송 중(SHIPPING)";
+            case "DELIVERED" -> "배송 완료(DELIVERED)";
+            default -> status;
+        };
     }
 
     private String required(ToolContext context, String key) {
@@ -81,4 +91,3 @@ public class OrderTools {
                 "fail:" + exception.getClass().getSimpleName());
     }
 }
-
